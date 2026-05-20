@@ -1,0 +1,950 @@
+---
+title: EVALUACIÓN 2
+subtitle: ANÁLISIS ESTADÍSTICO APLICADO A LA EDUCACIÓN FÍSICA
+date: today
+author:
+  - name: CRISTÓBAL BRIÑEZ<br>ANDRÉS RUBIO<br>JAMES NARANJO
+    affiliation: "Universidad del Tolima"
+    affiliation-url: "https://www.ut.edu.co/"
+lang: es
+title-block-banner: "#0D47A1"
+format:
+  html:
+    page-layout: full
+    fontsize: 14pt
+    toc: true
+    toc-location: right
+    number-sections: true
+    code-fold: true
+    code-summary: "Ver procedimiento"
+    html-math-method: katex
+    smooth-scroll: true
+    theme: "cosmo"
+    highlight-style: "github"
+    code-overflow: "scroll"
+    background-color: "#F4F8FB"
+    color: "#1F2933"
+    link-color: "#0D47A1"
+    heading-color: "#0D47A1"
+editor: visual
+knitr:
+  opts_chunk:
+    message: false
+    warning: false
+    fig.align: "center"
+    fig.width: 6.5
+    fig.height: 5
+    out.width: "75%"
+---
+
+```{=html}
+<div style="position: absolute; top: 12px; right: 16px;">
+  <img src="Logo_ut.png" alt="Logo institucional" style="width: 135px; height: auto; border-radius: 8px;" onerror="this.style.display='none';">
+</div>
+```
+
+```{=html}
+<style>
+.quarto-title-banner,
+.quarto-title-banner h1,
+.quarto-title-banner .title,
+.quarto-title-banner .subtitle,
+.quarto-title-banner .quarto-title-meta {
+  color: #ffffff !important;
+}
+
+body { font-size: 118%; text-align: justify; }
+h1, h2, h3 { color: #0D47A1; }
+h1 { border-bottom: 3px solid #0D47A1; padding-bottom: 6px; }
+table { margin-left: auto; margin-right: auto; }
+.callout { border-radius: 10px; }
+</style>
+```
+
+# Cargar paquetes
+
+```{r}
+ipak <- function(pkg){
+  options(repos = c(CRAN = "https://cloud.r-project.org"))
+  installed <- rownames(installed.packages())
+  new.pkg <- setdiff(pkg, installed)
+  if(length(new.pkg) > 0){
+    install.packages(new.pkg, dependencies = TRUE)
+  }
+  invisible(lapply(pkg, function(p){
+    suppressPackageStartupMessages(
+      library(p, character.only = TRUE)
+    )
+  }))
+}
+
+packages <- c("tidyverse", "readxl", "kableExtra", "psych", "scales", "janitor")
+ipak(packages)
+```
+
+# Ruta del análisis
+
+::: callout-note
+## Organización del informe
+
+El documento inicia con la preparación de la base de datos y luego presenta los resultados por bloques temáticos. Primero se describen las variables de los estudiantes y sus hábitos deportivos; después se analizan los tiempos de reacción, el rendimiento físico, la resistencia entre grupos, las lesiones registradas y la duración de ejercicios aeróbicos. Al final se incluye un apéndice metodológico con los conceptos estadísticos utilizados.
+:::
+
+# Fuente de datos y preparación
+
+## Bajar el Dataset
+
+```{r}
+#| include: false
+
+archivo <- "datos_evaluacion2.xlsx"
+```
+
+En el documento se trabajará con una base de datos en Excel: [Datos](https://1drv.ms/x/c/3249aa2ccefa66b7/IQBZ2_5Hh8kqQ4zQj0pUeAgcAUzipsQgp4ayW0PfN96MzkE?e=2MvBZ5)
+
+## Leer el Dataset
+
+```{r}
+p1_estudiantes <- read_excel(archivo, sheet = "P1_Estudiantes", skip = 1)
+p2_distribucion <- read_excel(archivo, sheet = "P2_Distribucion", skip = 1)
+p3_reaccion <- read_excel(archivo, sheet = "P3_Reaccion", skip = 1)
+p4_resistencia <- read_excel(archivo, sheet = "P4_Resistencia", skip = 1)
+p5_habitos <- read_excel(archivo, sheet = "P5_Habitos", skip = 1)
+p6_lesiones <- read_excel(archivo, sheet = "P6_Lesiones", skip = 1)
+p7_aerobicos <- read_excel(archivo, sheet = "P7_Aerobicos", skip = 1)
+```
+
+## Conocer la estructura de los datos
+
+::: panel-tabset
+## Punto 1
+
+```{r}
+glimpse(p1_estudiantes)
+```
+
+## Punto 3
+
+```{r}
+glimpse(p3_reaccion)
+```
+
+## Punto 4
+
+```{r}
+glimpse(p4_resistencia)
+```
+
+## Punto 7
+
+```{r}
+glimpse(p7_aerobicos)
+```
+:::
+
+# Caracterización inicial de estudiantes
+
+## Clasificación de las variables
+
+| Variable               | Tipo de variable      | Escala  |
+|------------------------|-----------------------|---------|
+| Sexo                   | Cualitativa nominal   | Nominal |
+| Edad                   | Cuantitativa discreta | Razón   |
+| Horas de entrenamiento | Cuantitativa continua | Razón   |
+| Nivel físico           | Cualitativa ordinal   | Ordinal |
+
+## Base de datos
+
+```{r}
+p1_estudiantes %>%
+  kable(col.names = c("Estudiante", "Sexo", "Edad", "Horas de entrenamiento", "Nivel físico"),
+        align = "c") %>%
+  kable_styling(full_width = FALSE) %>%
+  row_spec(0, bold = TRUE, color = "white", background = "#0D47A1")
+```
+
+## Comparación de homogeneidad según sexo
+
+::: panel-tabset
+## Tabla
+
+```{r}
+homogeneidad_p1 <- p1_estudiantes %>%
+  group_by(Sexo) %>%
+  summarise(
+    n = n(),
+    media = mean(Horas_entrenamiento),
+    desviacion = sd(Horas_entrenamiento),
+    coeficiente_variacion = desviacion / media * 100,
+    .groups = "drop"
+  )
+
+homogeneidad_p1 %>%
+  mutate(across(where(is.numeric), round, 3)) %>%
+  kable(col.names = c("Sexo", "n", "Media", "Desviación", "CV (%)"), align = "c") %>%
+  kable_styling(full_width = FALSE) %>%
+  row_spec(0, bold = TRUE, color = "white", background = "#0D47A1")
+```
+
+## Gráfico
+
+```{r}
+ggplot(p1_estudiantes, aes(x = Sexo, y = Horas_entrenamiento, fill = Sexo)) +
+  geom_boxplot(alpha = 0.8, color = "#0D47A1") +
+  labs(
+    title = "Distribución de horas de entrenamiento por sexo",
+    x = "Sexo",
+    y = "Horas de entrenamiento semanal"
+  ) +
+  theme_minimal(base_size = 12) +
+  theme(legend.position = "none")
+```
+
+## Interpretación
+
+Al separar la información por sexo se observa que los hombres registran una media mayor de horas de entrenamiento semanal. No obstante, la comparación de homogeneidad se realiza con el coeficiente de variación, porque permite medir la dispersión en relación con la media. En este caso, el grupo masculino presenta un CV menor, por lo cual sus horas de entrenamiento muestran mayor regularidad.
+:::
+
+# Hábitos de práctica deportiva semanal
+
+\- a) Tablas apropiadas para analizar los datos
+
+::: panel-tabset
+## Días de actividad física
+
+```{r}
+tabla_dias <- p5_habitos %>%
+  count(Dias_actividad_fisica, name = "fi") %>%
+  mutate(
+    hi = fi / sum(fi),
+    Porcentaje = hi * 100,
+    Fi = cumsum(fi),
+    Hi = cumsum(hi)
+  )
+
+tabla_dias %>%
+  mutate(
+    hi = round(hi, 3),
+    Porcentaje = paste0(round(Porcentaje, 1), "%"),
+    Hi = round(Hi, 3)
+  ) %>%
+  kable(col.names = c("Días", "fi", "hi", "%", "Fi", "Hi"), align = "c") %>%
+  kable_styling(full_width = FALSE) %>%
+  row_spec(0, bold = TRUE, color = "white", background = "#0D47A1")
+```
+
+## Número de deportes
+
+```{r}
+tabla_deportes <- p5_habitos %>%
+  count(Numero_deportes, name = "fi") %>%
+  mutate(
+    hi = fi / sum(fi),
+    Porcentaje = hi * 100,
+    Fi = cumsum(fi),
+    Hi = cumsum(hi)
+  )
+
+tabla_deportes %>%
+  mutate(
+    hi = round(hi, 3),
+    Porcentaje = paste0(round(Porcentaje, 1), "%"),
+    Hi = round(Hi, 3)
+  ) %>%
+  kable(col.names = c("Número de deportes", "fi", "hi", "%", "Fi", "Hi"), align = "c") %>%
+  kable_styling(full_width = FALSE) %>%
+  row_spec(0, bold = TRUE, color = "white", background = "#0D47A1")
+```
+
+## Gráfico de días
+
+```{r}
+ggplot(tabla_dias, aes(x = Dias_actividad_fisica, y = Porcentaje)) +
+  geom_col(fill = "#1F77B4", color = "#0D2B45") +
+  geom_text(aes(label = paste0(round(Porcentaje, 1), "%")), vjust = -0.3, size = 3) +
+  labs(
+    title = "Porcentaje según días de actividad física",
+    x = "Días por semana",
+    y = "Porcentaje"
+  ) +
+  theme_minimal(base_size = 12)
+```
+
+## Gráfico de deportes
+
+```{r}
+ggplot(tabla_deportes, aes(x = Numero_deportes, y = Porcentaje)) +
+  geom_col(fill = "#1F77B4", color = "black") +
+  labs(
+    title = "Distribución del número de deportes practicados",
+    x = "Número de deportes",
+    y = "Porcentaje"
+  ) +
+  theme_minimal(base_size = 12)
+```
+:::
+
+\- b) Promedios
+
+```{r}
+promedios_p5 <- p5_habitos %>%
+  summarise(
+    promedio_dias = mean(Dias_actividad_fisica),
+    promedio_deportes = mean(Numero_deportes)
+  )
+
+promedios_p5 %>%
+  kable(col.names = c("Promedio de días", "Promedio de deportes"), align = "c") %>%
+  kable_styling(full_width = FALSE) %>%
+  row_spec(0, bold = TRUE, color = "white", background = "#0D47A1")
+```
+
+\- c) Percentiles
+
+Para datos no agrupados se puede usar interpolación con la posición:
+
+$$L_p = \frac{p}{100}(n+1)$$
+
+```{r}
+percentil_n_mas_1 <- function(x, p){
+  x <- sort(x)
+  n <- length(x)
+  posicion <- p/100 * (n + 1)
+  k <- floor(posicion)
+  d <- posicion - k
+  if(k < 1) return(x[1])
+  if(k >= n) return(x[n])
+  x[k] + d * (x[k + 1] - x[k])
+}
+
+P55_deportes <- percentil_n_mas_1(p5_habitos$Numero_deportes, 55)
+P45_dias <- percentil_n_mas_1(p5_habitos$Dias_actividad_fisica, 45)
+
+P55_deportes
+P45_dias
+
+```
+
+## Interpretación
+
+En promedio, los estudiantes realizan actividad física cerca de **3.9 días por semana** y practican alrededor de **1.9 deportes**. Los percentiles calculados permiten complementar el análisis: el P55 en deportes es **2**, mientras que el P45 de días de actividad física se aproxima a **3.45 días**.
+
+# Tiempo de reacción en pruebas deportivas
+
+## Tabla de frecuencias
+
+```{r}
+tabla_p3 <- p3_reaccion %>%
+  mutate(
+    n = sum(Cantidad_estudiantes),
+    hi = Cantidad_estudiantes / n,
+    Porcentaje = hi * 100,
+    Hi = Frecuencia_acumulada / n,
+    Intervalo = ifelse(
+      row_number() == n(),
+      paste0("[", stringr::str_replace(Intervalo, "-", ", "), "]"),
+      paste0("[", stringr::str_replace(Intervalo, "-", ", "), ")")
+    )
+  )
+
+tabla_p3 %>%
+  mutate(
+    hi = round(hi, 3),
+    Porcentaje = paste0(round(Porcentaje, 1), "%"),
+    Hi = round(Hi, 3)
+  ) %>%
+  select(
+    Intervalo,
+    Marca_clase,
+    Cantidad_estudiantes,
+    hi,
+    Porcentaje,
+    Frecuencia_acumulada,
+    Hi
+  ) %>%
+  kable(
+    col.names = c("Intervalo", "Marca", "fi", "hi", "%", "Fi", "Hi"),
+    align = "c"
+  ) %>%
+  kable_styling(full_width = FALSE) %>%
+  row_spec(0, bold = TRUE, color = "white", background = "#0D47A1")
+```
+
+\- a) Porcentaje con tiempo de reacción a lo más 0.8 segundos
+
+```{r}
+porcentaje_p3a <- tabla_p3 %>%
+  filter(Limite_superior <= 0.8) %>%
+  summarise(porcentaje = sum(Cantidad_estudiantes) / sum(tabla_p3$Cantidad_estudiantes) * 100) %>%
+  pull(porcentaje)
+
+porcentaje_p3a
+```
+
+El porcentaje de estudiantes con tiempo de reacción de máximo **0.8 segundos** es:
+
+$$\frac{6+10+12}{50}\times 100 = 56\%$$
+
+\- b) Percentil 84
+
+Para datos agrupados se usa:
+
+$$P_k = L_i + \left(\frac{\frac{k}{100}n - F_{i-1}}{f_i}\right)A$$
+
+```{r}
+percentil_agrupado <- function(tabla, k){
+  n <- sum(tabla$Cantidad_estudiantes)
+  posicion <- k/100 * n
+  fila <- tabla %>% filter(Frecuencia_acumulada >= posicion) %>% slice(1)
+  indice <- which(tabla$Intervalo == fila$Intervalo)
+  F_anterior <- ifelse(indice == 1, 0, tabla$Frecuencia_acumulada[indice - 1])
+  L <- fila$Limite_inferior
+  fi <- fila$Cantidad_estudiantes
+  A <- fila$Limite_superior - fila$Limite_inferior
+  L + ((posicion - F_anterior) / fi) * A
+}
+
+P84 <- percentil_agrupado(tabla_p3, 84)
+P84
+```
+
+El tiempo máximo de reacción correspondiente al **84%** de los estudiantes es aproximadamente:
+
+$$P_{84} \approx 1.14 \text{ segundos}$$
+
+\- c) Gráfico para ubicar mediana y percentil 75
+
+::: panel-tabset
+## Cálculo
+
+```{r}
+Mediana_p3 <- percentil_agrupado(tabla_p3, 50)
+P75_p3 <- percentil_agrupado(tabla_p3, 75)
+
+Mediana_p3
+P75_p3
+```
+
+## Ojiva
+
+```{r}
+ggplot(tabla_p3, aes(x = Limite_superior, y = Hi)) +
+  geom_line(size = 1) +
+  geom_point(size = 3) +
+  geom_hline(yintercept = 0.50, linetype = "dashed", color = "red") +
+  geom_hline(yintercept = 0.75, linetype = "dashed", color = "blue") +
+  geom_vline(xintercept = Mediana_p3, linetype = "dashed", color = "red") +
+  geom_vline(xintercept = P75_p3, linetype = "dashed", color = "blue") +
+  scale_y_continuous(labels = percent) +
+  labs(
+    title = "Ojiva del tiempo de reacción",
+    x = "Tiempo de reacción",
+    y = "Frecuencia relativa acumulada"
+  ) +
+  theme_minimal(base_size = 12)
+```
+
+## Interpretación
+
+La ojiva permite ubicar gráficamente los puntos de corte acumulados. De acuerdo con el cálculo, el 50% de los estudiantes presentó tiempos de reacción de hasta **0.75 segundos**, mientras que el 75% no superó aproximadamente **1.01 segundos**.
+:::
+
+# Rendimiento físico: distribución simétrica
+
+En este punto se tiene una distribución simétrica de 7 intervalos de igual amplitud. Se conocen los siguientes datos:
+
+-   $A = 5$
+-   $n_1 = 10$
+-   $Y_3 \cdot n_3 = 900$
+-   $n_2 + n_5 = 48$
+-   $h_3 = 0.20$
+-   $H_6 = 0.95$
+
+## Desarrollo paso a paso
+
+Como la distribución es simétrica:
+
+$$n_1=n_7, \quad n_2=n_6, \quad n_3=n_5$$
+
+Además:
+
+$$H_6 = 0.95 \Rightarrow n_7 = 0.05N$$
+
+Como $n_7=n_1=10$:
+
+$$10 = 0.05N \Rightarrow N = 200$$
+
+Luego:
+
+$$h_3 = 0.20 \Rightarrow n_3 = 0.20(200) = 40$$
+
+Como $n_2+n_5=48$ y $n_5=n_3=40$:
+
+$$n_2 + 40 = 48 \Rightarrow n_2 = 8$$
+
+Finalmente, por simetría:
+
+$$n_6 = 8, \quad n_7 = 10$$
+
+## Tabla completa
+
+::: panel-tabset
+## Tabla
+
+```{r}
+p2_distribucion %>%
+  mutate(
+    Intervalo = ifelse(
+      row_number() == n(),
+      paste0("[", stringr::str_replace(Intervalo, "-", ", "), "]"),
+      paste0("[", stringr::str_replace(Intervalo, "-", ", "), ")")
+    ),
+    hi = round(hi, 3),
+    Hi = round(Hi, 3),
+    Porcentaje = paste0(round(Porcentaje, 1), "%")
+  ) %>%
+  kable(
+    col.names = c("Intervalo", "Marca Yi", "ni", "hi", "Ni", "Hi", "Porcentaje"),
+    align = "c"
+  ) %>%
+  kable_styling(full_width = FALSE) %>%
+  row_spec(0, bold = TRUE, color = "white", background = "#0D47A1")
+```
+
+## Barras
+
+```{r}
+ggplot(p2_distribucion, aes(x = Marca_clase_Yi, y = ni)) +
+  geom_col(fill = "#1F77B4", color = "#0D2B45", alpha = 0.85) +
+  geom_text(aes(label = ni), vjust = -0.4, size = 3.5) +
+  labs(
+    title = "Distribución simétrica del rendimiento físico",
+    x = "Marca de clase",
+    y = "Frecuencia absoluta"
+  ) +
+  theme_minimal(base_size = 12) +
+  theme(plot.title = element_text(face = "bold", hjust = 0.5, color = "#0D47A1"))
+```
+
+## Interpretación
+
+La tabla se completa con un total de **200 observaciones**. La frecuencia más alta se encuentra en la clase central y las frecuencias laterales se repiten de forma equilibrada, por lo que la distribución conserva la simetría planteada en el enunciado.
+:::
+
+# Comparación de resistencia física entre grupos
+
+## Tabla de datos agrupados
+
+```{r}
+p4_limpia <- p4_resistencia %>%
+  janitor::clean_names() %>%
+  mutate(
+    intervalo = ifelse(
+      row_number() == n(),
+      paste0("[", stringr::str_replace_all(intervalo, "\\s*[–-]\\s*", ", "), "]"),
+      paste0("[", stringr::str_replace_all(intervalo, "\\s*[–-]\\s*", ", "), ")")
+    ),
+    marca = (limite_inferior + limite_superior) / 2
+  )
+
+p4_limpia %>%
+  select(intervalo, marca, grupo_a, grupo_b) %>%
+  kable(
+    col.names = c("Intervalo", "Marca", "Grupo A", "Grupo B"),
+    align = "c"
+  ) %>%
+  kable_styling(full_width = FALSE) %>%
+  row_spec(0, bold = TRUE, color = "white", background = "#0D47A1")
+```
+
+```{r}
+#| include: false
+
+medidas_agrupadas <- function(tabla, frecuencia){
+  
+  tabla <- tabla %>%
+    mutate(
+      fi = .data[[frecuencia]],
+      Fi = cumsum(fi),
+      n = sum(fi)
+    )
+  
+  # Amplitud del intervalo
+  A <- tabla$limite_superior[1] - tabla$limite_inferior[1]
+  
+  # Media para datos agrupados
+  media <- sum(tabla$marca * tabla$fi) / sum(tabla$fi)
+  
+  # Mediana para datos agrupados
+  posicion_mediana <- sum(tabla$fi) / 2
+  indice_mediana <- which(tabla$Fi >= posicion_mediana)[1]
+  
+  F_ant <- ifelse(
+    indice_mediana == 1,
+    0,
+    tabla$Fi[indice_mediana - 1]
+  )
+  
+  mediana <- tabla$limite_inferior[indice_mediana] +
+    ((posicion_mediana - F_ant) / tabla$fi[indice_mediana]) * A
+  
+  # Moda para datos agrupados
+  indice_moda <- which.max(tabla$fi)
+  
+  f1 <- tabla$fi[indice_moda]
+  f0 <- ifelse(indice_moda == 1, 0, tabla$fi[indice_moda - 1])
+  f2 <- ifelse(indice_moda == nrow(tabla), 0, tabla$fi[indice_moda + 1])
+  
+  L <- tabla$limite_inferior[indice_moda]
+  
+  moda <- L + ((f1 - f0) / ((f1 - f0) + (f1 - f2))) * A
+  
+  # Medidas de dispersión
+  varianza <- sum(tabla$fi * (tabla$marca - media)^2) / sum(tabla$fi)
+  desviacion <- sqrt(varianza)
+  cv <- desviacion / media * 100
+  
+  tibble(
+    media = media,
+    mediana = mediana,
+    moda = moda,
+    varianza = varianza,
+    desviacion = desviacion,
+    coeficiente_variacion = cv
+  )
+}
+```
+
+\- a) Medidas de tendencia central
+
+```{r}
+medidas_A <- medidas_agrupadas(p4_limpia, "grupo_a") %>%
+  mutate(Grupo = "Grupo A")
+
+medidas_B <- medidas_agrupadas(p4_limpia, "grupo_b") %>%
+  mutate(Grupo = "Grupo B")
+
+medidas_p4 <- bind_rows(medidas_A, medidas_B) %>%
+  select(Grupo, media, mediana, moda)
+
+medidas_p4 %>%
+  mutate(
+    media = round(media, 2),
+    mediana = round(mediana, 2),
+    moda = round(moda, 2)
+  ) %>%
+  kable(
+    col.names = c("Grupo", "Media", "Mediana", "Moda"),
+    align = "c"
+  ) %>%
+  kable_styling(full_width = FALSE) %>%
+  row_spec(0, bold = TRUE, color = "white", background = "#0D47A1")
+```
+
+\- b) Comparación de homogeneidad
+
+```{r}
+homogeneidad_p4 <- bind_rows(medidas_A, medidas_B) %>%
+  select(Grupo, varianza, desviacion, coeficiente_variacion)
+
+homogeneidad_p4 %>%
+  mutate(
+    varianza = round(varianza, 2),
+    desviacion = round(desviacion, 2),
+    coeficiente_variacion = paste0(round(coeficiente_variacion, 2), "%")
+  ) %>%
+  kable(
+    col.names = c("Grupo", "Varianza", "Desviación estándar", "Coeficiente de variación"),
+    align = "c"
+  ) %>%
+  kable_styling(full_width = FALSE) %>%
+  row_spec(0, bold = TRUE, color = "white", background = "#0D47A1")
+```
+
+::: panel-tabset
+## Gráfico comparativo
+
+```{r}
+datos_p4_largos <- p4_limpia %>%
+  select(intervalo, grupo_a, grupo_b) %>%
+  pivot_longer(
+    cols = c(grupo_a, grupo_b),
+    names_to = "Grupo",
+    values_to = "Frecuencia"
+  ) %>%
+  mutate(
+    Grupo = recode(
+      Grupo,
+      grupo_a = "Grupo A",
+      grupo_b = "Grupo B"
+    )
+  )
+
+ggplot(datos_p4_largos, aes(x = intervalo, y = Frecuencia, fill = Grupo)) +
+  geom_col(position = "dodge", alpha = 0.9) +
+  labs(
+    title = "Comparación de resistencia física entre los grupos A y B",
+    x = "Tiempo de resistencia en minutos",
+    y = "Frecuencia"
+  ) +
+  scale_fill_manual(values = c("Grupo A" = "#1F77B4", "Grupo B" = "#64B5F6")) +
+  theme_minimal(base_size = 12) +
+  theme(
+    axis.text.x = element_text(angle = 45, hjust = 1),
+    plot.title = element_text(face = "bold", hjust = 0.5, color = "#0D47A1")
+  )
+```
+
+## Interpretación
+
+Los resultados muestran que el **Grupo B** alcanza una media superior a la del Grupo A, lo que refleja un mayor rendimiento promedio en la prueba de resistencia. Además, sus medidas de posición se ubican en intervalos más altos. Al revisar el coeficiente de variación, el Grupo B presenta menor variabilidad relativa, por lo que se considera el grupo más homogéneo.
+:::
+
+# Lesiones deportivas registradas
+
+## Tabla de frecuencias
+
+```{r}
+tabla_p6 <- p6_lesiones %>%
+  mutate(
+    n = sum(Cantidad_sesiones),
+    hi = Cantidad_sesiones / n,
+    Porcentaje = hi * 100,
+    Hi = Frecuencia_acumulada / n
+  )
+
+tabla_p6 %>%
+  mutate(
+    hi = round(hi, 3),
+    Porcentaje = paste0(round(Porcentaje, 1), "%"),
+    Hi = round(Hi, 3)
+  ) %>%
+  select(Cantidad_lesiones, Cantidad_sesiones, hi, Porcentaje, Frecuencia_acumulada, Hi) %>%
+  kable(col.names = c("Lesiones", "fi", "hi", "%", "Fi", "Hi"), align = "c") %>%
+  kable_styling(full_width = FALSE) %>%
+  row_spec(0, bold = TRUE, color = "white", background = "#0D47A1")
+```
+
+\- a) Media y mediana
+
+```{r}
+media_p6 <- with(tabla_p6, sum(Cantidad_lesiones * Cantidad_sesiones) / sum(Cantidad_sesiones))
+
+mediana_p6 <- tabla_p6 %>%
+  filter(Frecuencia_acumulada >= sum(Cantidad_sesiones) / 2) %>%
+  slice(1) %>%
+  pull(Cantidad_lesiones)
+
+media_p6
+mediana_p6
+```
+
+\- b) Moda y percentil 37
+
+```{r}
+moda_p6 <- tabla_p6 %>%
+  filter(Cantidad_sesiones == max(Cantidad_sesiones)) %>%
+  pull(Cantidad_lesiones)
+
+P37_p6 <- tabla_p6 %>%
+  filter(Frecuencia_acumulada >= 0.37 * sum(Cantidad_sesiones)) %>%
+  slice(1) %>%
+  pull(Cantidad_lesiones)
+
+moda_p6
+P37_p6
+```
+
+::: panel-tabset
+## Gráfico
+
+```{r}
+ggplot(tabla_p6, aes(x = Cantidad_lesiones, y = Cantidad_sesiones)) +
+  geom_col(fill = "#1F77B4", color = "#0D2B45", alpha = 0.85) +
+  labs(
+    title = "Distribución de lesiones deportivas por sesión",
+    x = "Cantidad de lesiones",
+    y = "Cantidad de sesiones"
+  ) +
+  theme_minimal(base_size = 12) +
+  theme(
+    plot.title = element_text(face = "bold", hjust = 0.5, color = "#0D47A1")
+  )
+```
+
+## Interpretación
+
+La media de lesiones por sesión es aproximadamente **1.615**, mientras que la mediana corresponde a **1 lesión**. La diferencia entre ambas medidas se explica por la presencia de sesiones con mayor número de lesiones, las cuales desplazan el promedio hacia arriba. La moda también es **1**, y el percentil 37 indica que una parte importante de las sesiones registró una lesión o menos.
+:::
+
+# Duración de ejercicios aeróbicos
+
+\- a) Tabla de frecuencias con seis intervalos
+
+```{r}
+# Valores básicos
+minimo <- min(p7_aerobicos$Duracion_minutos)
+maximo <- max(p7_aerobicos$Duracion_minutos)
+
+# Número de intervalos
+k <- 6
+
+# Límites de los intervalos
+breaks_p7 <- seq(minimo, maximo, length.out = k + 1)
+
+# Crear los intervalos
+p7_aerobicos <- p7_aerobicos %>%
+  mutate(
+    intervalo_corte = cut(
+      Duracion_minutos,
+      breaks = breaks_p7,
+      include.lowest = TRUE,
+      right = FALSE
+    )
+  )
+
+# Tabla de frecuencias
+tabla_p7 <- p7_aerobicos %>%
+  count(intervalo_corte, name = "fi") %>%
+  mutate(
+    Li = breaks_p7[-length(breaks_p7)],
+    Ls = breaks_p7[-1],
+    Intervalo = ifelse(
+      row_number() == n(),
+      paste0("[", round(Li, 1), ", ", round(Ls, 1), "]"),
+      paste0("[", round(Li, 1), ", ", round(Ls, 1), ")")
+    ),
+    hi = fi / sum(fi),
+    Porcentaje = hi * 100,
+    Fi = cumsum(fi),
+    Hi = cumsum(hi)
+  ) %>%
+  select(Intervalo, fi, hi, Porcentaje, Fi, Hi)
+
+tabla_p7 %>%
+  mutate(
+    hi = round(hi, 3),
+    Porcentaje = paste0(round(Porcentaje, 1), "%"),
+    Hi = round(Hi, 3)
+  ) %>%
+  kable(
+    col.names = c("Intervalo", "fi", "hi", "%", "Fi", "Hi"),
+    align = "c"
+  ) %>%
+  kable_styling(full_width = FALSE) %>%
+  row_spec(0, bold = TRUE, color = "white", background = "#0D47A1")
+```
+
+\- b) Histograma de frecuencias relativas porcentuales
+
+```{r}
+ggplot(p7_aerobicos, aes(x = Duracion_minutos)) +
+  geom_histogram(
+    breaks = breaks_p7,
+    aes(y = after_stat(count / sum(count) * 100)),
+    fill = "#1F77B4",
+    color = "#0D2B45"
+  ) +
+  labs(
+    title = "Histograma de frecuencias relativas porcentuales",
+    x = "Duración de ejercicios aeróbicos (minutos)",
+    y = "Frecuencia relativa porcentual"
+  ) +
+  theme_minimal(base_size = 12)
+```
+
+\- c) Porcentaje entre la media y una desviación estándar
+
+```{r}
+#| include: false
+
+media_p7 <- mean(p7_aerobicos$Duracion_minutos)
+desviacion_p7 <- sd(p7_aerobicos$Duracion_minutos)
+limite_inferior <- media_p7 - desviacion_p7
+limite_superior <- media_p7 + desviacion_p7
+
+porcentaje_entre <- p7_aerobicos %>%
+  summarise(
+    porcentaje = mean(
+      Duracion_minutos >= limite_inferior &
+        Duracion_minutos <= limite_superior
+    ) * 100
+  ) %>%
+  pull(porcentaje)
+```
+
+::: panel-tabset
+## Gráfico con media y desviaciones
+
+```{r}
+ggplot(p7_aerobicos, aes(x = Duracion_minutos)) +
+  geom_histogram(
+    aes(y = after_stat(count / sum(count) * 100)),
+    breaks = breaks_p7,
+    fill = "#1F77B4",
+    color = "black"
+  ) +
+  geom_vline(xintercept = media_p7, color = "red", size = 1) +
+  geom_vline(xintercept = limite_inferior, color = "blue", linetype = "dashed") +
+  geom_vline(xintercept = limite_superior, color = "blue", linetype = "dashed") +
+  labs(
+    title = "Duración de ejercicios aeróbicos: media y una desviación estándar",
+    x = "Duración en minutos",
+    y = "Porcentaje"
+  ) +
+  theme_minimal(base_size = 12) +
+  theme(
+    plot.title = element_text(face = "bold", hjust = 0.5)
+  )
+```
+
+## Interpretación
+
+La duración promedio de las sesiones aeróbicas fue de **2.375 minutos**, con una desviación estándar de **0.454 minutos**. Al considerar una desviación estándar alrededor de la media, se obtiene el intervalo aproximado entre **1.921** y **2.829 minutos**. Dentro de este rango se ubica cerca del **65%** de las sesiones, lo que indica una concentración importante alrededor del promedio.
+:::
+
+# Apéndice metodológico: conceptos utilizados
+
+\- Distribución de frecuencias
+
+Una **distribución de frecuencias** permite organizar datos en categorías o intervalos. Sus elementos principales son:
+
+| Elemento      | Descripción                   |
+|---------------|-------------------------------|
+| $f_i$         | Frecuencia absoluta           |
+| $h_i$         | Frecuencia relativa           |
+| $F_i$         | Frecuencia absoluta acumulada |
+| $H_i$         | Frecuencia relativa acumulada |
+| $Y_i$ o $m_i$ | Marca de clase                |
+
+La frecuencia relativa se calcula como:
+
+$$h_i = \frac{f_i}{n}$$
+
+La frecuencia acumulada se obtiene mediante:
+
+$$F_i = \sum_{j=1}^{i} f_j$$
+
+\- Medidas de tendencia central
+
+Las medidas de tendencia central usadas son:
+
+-   **Media aritmética**
+-   **Mediana**
+-   **Moda**
+
+Para datos agrupados, la media se calcula como:
+
+$$\bar{x} = \frac{\sum f_iY_i}{n}$$
+
+\- Homogeneidad
+
+Para comparar la homogeneidad de dos grupos se puede usar el **coeficiente de variación**:
+
+$$CV = \frac{s}{\bar{x}} \times 100$$
+
+El grupo con menor coeficiente de variación es el más homogéneo.
+
+# Conclusiones
+
+El desarrollo de la evaluación permitió aplicar procedimientos centrales de la estadística descriptiva en situaciones propias del campo deportivo. Se organizaron variables mediante tablas de frecuencia, se calcularon medidas de posición y dispersión, y se usaron gráficos para apoyar la interpretación. Los resultados evidencian diferencias relevantes entre grupos, especialmente en entrenamiento semanal y resistencia física.
